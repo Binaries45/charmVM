@@ -2,6 +2,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const Instruction = @import("Instruction.zig");
+
 const VM = @This();
 
 /// stack size in bytes
@@ -26,4 +28,12 @@ pub fn init(gpa: Allocator) !VM {
 
 pub fn deinit(vm: VM, gpa: Allocator) void {
     gpa.free(vm.sb[0..N_REGS]);
+}
+
+/// run the vm
+// TODO : take in pointer to instructions, expects the instructions to
+// end with a 'hlt' instruction.
+pub fn run(vm: *VM, instructions: [*]Instruction) void {
+    _ = vm;
+    _ = instructions;
 }

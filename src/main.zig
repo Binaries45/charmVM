@@ -8,4 +8,6 @@ pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     var vm = try VM.init(gpa);
     defer vm.deinit(gpa);
+
+    vm.run();
 }
