@@ -5,6 +5,7 @@ const charmVM = @import("charmVM");
 const VM = charmVM.VM;
 
 pub fn main(init: std.process.Init) !void {
-    _ = init;
-    std.debug.print("Hello, World!", .{});
+    const gpa = init.gpa;
+    var vm = try VM.init(gpa);
+    defer vm.deinit(gpa);
 }
