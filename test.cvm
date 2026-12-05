@@ -1,0 +1,4 @@
+movz x0 1
+movz x1 2
+add  x0 x1 x2
+hlt

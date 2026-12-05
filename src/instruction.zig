@@ -6,7 +6,7 @@
 pub const Op = enum(u8) {
     /// halt, this instruction immediately terminates the vm. 
     /// Uses the Branch format
-    hlt,
+    hlt = 0,
 
     // integer arithmetic
     /// add two integers
@@ -15,8 +15,9 @@ pub const Op = enum(u8) {
     // floating point arithmetic
 
     // memory ops
-    /// move with zero, uses the DataImm format
-    movz,
+    /// move with zero, uses the Move format
+    movz, 
+    // TODO : movzx for 16 and 8 bit sizes
 };
 
 /// data processing instruction
@@ -37,7 +38,7 @@ pub const DataRegister = packed struct(u24) {
     rd: u5,
 
     // unused bits idk what to do with 
-    _rem: u1,
+    _rem: u1 = 0,
 };
 
 /// data processing instruction
