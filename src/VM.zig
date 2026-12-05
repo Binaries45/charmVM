@@ -18,6 +18,16 @@ pc: usize = 0,
 sb: [*]u64,
 /// stack pointer, points to the bottom of the current stack frame
 sp: [*]u64,
+/// vm flags
+flags: Flags = .{},
+
+pub const Flags = packed struct(u64) {
+    carry: u1 = 0,
+    zero:  u1 = 0,
+
+    // remaming space for future flags
+    _rem:  u62 = 0,
+};
 
 /// initialize a new VM
 pub fn init(gpa: Allocator) !VM {
@@ -40,27 +50,37 @@ pub fn run(vm: *VM, instructions: []const Instruction) void {
         const inst = instructions[vm.pc];
         switch (inst.op) {
             .hlt => break,
+            // TODO : sizing. all ops are treated as full width right now.
             .add => {
                 const pl = inst.pl.data_reg;
-                // TODO : sizing & shit. rn this is treated as 64 bit always
-                
                 const a = vm.sp[pl.ra];
                 const b = vm.sp[pl.rb];
                 vm.sp[pl.rd] = a +% b;
-                std.debug.print(
-                    "r{d}({d}) + r{d}({d}) = r{d}({d})\n", 
-                    .{  pl.ra, vm.sp[pl.ra],
-                        pl.rb, vm.sp[pl.rb], 
-                        pl.rd, vm.sp[pl.rd]
-                    });
+            },
+            .sub => {
+                const pl = inst.pl.data_reg;
+                const a = vm.sp[pl.ra];
+                const b = vm.sp[pl.rb];
+                vm.sp[pl.rd] = a -% b;
+            },
+            .mul => {
+                const pl = inst.pl.data_reg;
+                const a = vm.sp[pl.ra];
+                const b = vm.sp[pl.rb];
+                vm.sp[pl.rd] = a *% b;
+            },
+            .div => {
+                const pl = inst.pl.data_reg;
+                const a = vm.sp[pl.ra];
+                const b = vm.sp[pl.rb];
+                vm.sp[pl.rd] = a / b;
             },
             .movz => {
                 const pl = inst.pl.move;
                 vm.sp[pl.rd] = pl.imm;
-                std.debug.print("loaded {d} into r{d}\n", .{
-                    pl.imm, pl.rd
-                });
             },
         }
-    } 
+    }
+    // TODO : log final vm state
 }
+

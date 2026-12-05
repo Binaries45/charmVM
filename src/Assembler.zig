@@ -125,7 +125,7 @@ pub fn assemble(assembler: *@This()) AssembleError![]const Instruction {
 
                 break :sw Payload{ .branch = .{ .imm = imm }};
             },
-            .add => {
+            .add, .sub, .mul, .div => {
                 // read 3 registers
                 const raw_ra = token_iter.next() orelse 
                     return AssembleError.ExpectedRegister;
