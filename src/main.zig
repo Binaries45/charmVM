@@ -12,8 +12,6 @@ pub fn main(init: std.process.Init) !void {
     var vm: VM = try .init(gpa);
     defer vm.deinit(gpa);
 
-    // TODO : read and assemble bytecode
-
     const src = try std.Io.Dir.cwd().readFileAllocOptions(
         io, "test.cvm", gpa, 
         .unlimited, .@"1", 0

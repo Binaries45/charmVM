@@ -7,10 +7,10 @@
 // notw on above TODO, it is worth it and this will be done later
 pub const Op = enum(u8) {
     /// halt, this instruction immediately terminates the vm. 
-    /// B format.
+    /// raw format.
     hlt = 0,
 
-    // integer arithmetic
+    // INTEGER ARITHMETIC -----------------------
     /// add two integers, R format
     add,
     /// subtract two integers, R format
@@ -19,17 +19,54 @@ pub const Op = enum(u8) {
     mul,
     /// divide two integers, R format
     div,
+    //-------------------------------------------
 
-    // floating point arithmetic
+    // BITWISE OPS ------------------------------
+    
+    //-------------------------------------------
 
-    // memory ops
-    /// move with zero, uses the Move format
-    movz,  // TODO : rename this for riscv
-    // TODO : movzx for 16 and 8 bit sizes
+    // BRANCH OPS -------------------------------
+    /// branch if equal, B format.
+    beq,
+    /// branch if not equal, B format.
+    bne,
+    /// branch if less than, B format.
+    blt,
+    /// branch if greater than, B format.
+    bgt,
+    /// branch if less than unsigned, B format.
+    bltu,
+    /// branch if greater than unsigned, B format.
+    bgtu,
+    //-------------------------------------------
+
+    // FLOATING POINT ARITHMETIC ----------------
+
+    //-------------------------------------------
+
+    // MEMORY OPS -------------------------------
+    /// load byte from the satck, I format 
+    lb,
+    /// load half from the stack, I format
+    lh,
+    /// load word from the stack, I format
+    lw,
+    /// load a small immediate value, I format.
+    lsi,
+    /// load upper immediate, U format.
+    lui,
+    /// store byte on the stack, S format,
+    sb,
+    /// store half on the stack, S format,
+    sh,
+    /// store word on the stack, S format
+    sw,
+    //-------------------------------------------
+    
 };
 
 /// data processing instruction
-pub const DataRegister = packed struct(u24) {
+pub const R = packed struct(u24) {
     /// 6 bit immediate value
     imm: u6,
     /// destination register
@@ -49,51 +86,59 @@ pub const DataRegister = packed struct(u24) {
     _rem: u1 = 0,
 };
 
-/// data processing instruction
-pub const DataImm = packed struct(u24) {
-    /// 13 bit immediate value 
-    imm: u13,
+pub const I = packed struct(u24) {
+    /// 14 bit immediate value 
+    imm: u14,
     /// destination register
     rd: u5,
     /// source register
     ra: u5,
-    /// register size, 0 = 32 bit, 1 = 64 bit
-    size: u1,
 };
 
-/// move instruction
-pub const Move = packed struct(u24) {
-    /// 16 bit immediate value
-    imm: u16,
-    /// destination register
-    rd: u5,
-    /// half width selector, 
-    /// 0 = bits 0-15,  1 = bits 16-31, 
-    /// 2 = bits 32-48, 3 = bits 48-64.
-    ///
-    /// this is really just a quarter width selector relative to the full
-    /// register but 
-    half: u2,
-    /// register size, 0 = 32 bit, 1 = 64 bit
-    size: u1,
+pub const S = packed struct(u24) {
+    /// 14 bit immediate value 
+    imm: u14,
+    /// source register a 
+    ra: u5,
+    /// source register b
+    rb: u5,
 };
 
 /// branch instruction
-pub const Branch = packed struct(u24) {
-    // TODO : this can get better if we look at riscv 
-    /// 24 bit signed offset from the current instruction. 
-    /// In the case of 'hlt' instructions this is used for exit codes
-    imm: i24,
+pub const B = packed struct(u24) {
+    /// offset used for branching
+    imm: i14,
+    /// source register a
+    ra: u5,
+    /// source register b
+    rb: u5,
+};
+
+pub const J = packed struct(u24) {
+    /// immediate offset value,
+    imm: i19,
+    /// destination/link register
+    rd: u5,
+};
+
+pub const U = packed struct(u24) {
+    /// 18 bit immediate value
+    imm: u18,
+    /// destination register
+    rd: u5,
+
+    _rem: u1 = 0,
 };
 
 /// instruction payload, differs based on opcode
 pub const Payload = packed union(u24) {
-    data_reg: DataRegister,
-    data_imm: DataImm,
-    // TODO : remove the two below, replace with S, B, U, J 
-    // type instructions
-    move:     Move,
-    branch:   Branch,
+    raw:       u24,
+    register:  R,
+    immediate: I,
+    store:     S,
+    branch:    B,
+    jump:      J,
+    upper:     U,
 };
 
 pub const Instruction = packed struct(u32) {

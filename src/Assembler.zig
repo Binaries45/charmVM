@@ -8,10 +8,10 @@ const ArrayList = std.ArrayList;
 
 const instruction = @import("instruction.zig");
 const Op = instruction.Op;
-const DataRegister = instruction.DataRegister;
-const DataImm = instruction.DataImm;
+const R = instruction.R;
+const I = instruction.I;
 const Move = instruction.Move;
-const Branch = instruction.Branch;
+const B = instruction.B;
 const Payload = instruction.Payload;
 const Instruction = instruction.Instruction;
 
@@ -45,6 +45,7 @@ pub const AssembleError = error {
 
     InvalidRegisterWidth,
     InvalidRegisterNumber,
+    IncompatibleRegisterWidths,
     RegisterNameTooShort,
     RegisterNameTooLong,
 
@@ -119,14 +120,13 @@ pub fn assemble(assembler: *@This()) AssembleError![]const Instruction {
             .hlt => {
                 // read optional immediate value
                 const raw_imm = token_iter.next() orelse 
-                    break :sw Payload{ .branch = .{.imm = 0}};
+                    break :sw Payload{ .raw = 0 };
+                
+                const imm = try immediate(u24, raw_imm);
 
-                const imm = try immediate(i24, raw_imm);
-
-                break :sw Payload{ .branch = .{ .imm = imm }};
+                break :sw Payload{ .raw = imm };
             },
             .add, .sub, .mul, .div => {
-                // read 3 registers
                 const raw_ra = token_iter.next() orelse 
                     return AssembleError.ExpectedRegister;
 
@@ -140,9 +140,13 @@ pub fn assemble(assembler: *@This()) AssembleError![]const Instruction {
                 const rb = try register(raw_rb);
                 const rd = try register(raw_rd);
 
-                // TODO : make sure all registers are the same size
+                if (
+                    ra.width != rb.width 
+                    or ra.width != rd.width 
+                    or rb.width != rd.width
+                ) return AssembleError.IncompatibleRegisterWidths;
 
-                break :sw Payload{ .data_reg = .{
+                break :sw Payload{ .register = .{
                     .size = @intFromBool(ra.width == .x),
                     .set_flags = false,
                     .imm = 0,
@@ -151,22 +155,95 @@ pub fn assemble(assembler: *@This()) AssembleError![]const Instruction {
                     .rd = rd.n,
                 }};
             },
-            .movz => {
-                const raw_rd = token_iter.next() orelse 
+            .beq, .bne, .bgt, .blt, .bgtu, .bltu => {
+                const raw_ra = token_iter.next() orelse
+                    return AssembleError.ExpectedRegister;
+                
+                const raw_rb = token_iter.next() orelse
                     return AssembleError.ExpectedRegister;
 
                 const raw_imm = token_iter.next() orelse
                     return AssembleError.ExpectedImmediate;
+        
+                const ra = try register(raw_ra);
+                const rb = try register(raw_rb);
+                const imm = try immediate(i14, raw_imm);
 
-                // TODO : half selection
+                break :sw Payload{ .branch = .{
+                    .ra = ra.n,
+                    .rb = rb.n,
+                    .imm = imm,
+                }};
+            },
+            .lb, .lh, .lw => {
+                const raw_ra = token_iter.next() orelse 
+                    return AssembleError.ExpectedRegister;
+                
+                const raw_rd = token_iter.next() orelse 
+                    return AssembleError.ExpectedRegister;
+            
+                const raw_imm = token_iter.next() orelse
+                    return AssembleError.ExpectedImmediate;
+
+                const ra = try register(raw_ra);
                 const rd = try register(raw_rd);
-                const imm = try immediate(u16, raw_imm);
+                const imm = try immediate(u14, raw_imm);
+            
+                break :sw Payload{ .immediate = .{
+                    .ra = ra.n,
+                    .rd = rd.n,
+                    .imm = imm,
+                }};
+            },
+            .lsi => {
+                const raw_rd = token_iter.next() orelse 
+                    return AssembleError.ExpectedRegister;
+                
+                const raw_imm = token_iter.next() orelse 
+                    return AssembleError.ExpectedImmediate;
 
-                break :sw Payload{ .move = .{
-                    .size = @intFromBool(rd.width == .x),
-                    .half = 3,
+                const rd = try register(raw_rd);
+                const imm = try immediate(u14, raw_imm);
+
+                break :sw Payload{ .immediate = .{ 
+                    .imm = imm, 
+                    .rd = rd.n, 
+                    .ra = 0,
+                }};
+            },
+            .lui => {
+                const raw_rd = token_iter.next() orelse 
+                    return AssembleError.ExpectedRegister;
+                
+                const raw_imm = token_iter.next() orelse 
+                    return AssembleError.ExpectedImmediate;
+
+                const rd = try register(raw_rd);
+                const imm = try immediate(u18, raw_imm);
+
+                break :sw Payload{ .upper = .{
                     .imm = imm,
                     .rd = rd.n,
+                }};
+            },
+            .sb, .sh, .sw => {
+                const raw_ra = token_iter.next() orelse
+                    return AssembleError.ExpectedRegister;
+                
+                const raw_rb = token_iter.next() orelse
+                    return AssembleError.ExpectedRegister;
+
+                const raw_imm = token_iter.next() orelse
+                    return AssembleError.ExpectedImmediate;
+        
+                const ra = try register(raw_ra);
+                const rb = try register(raw_rb);
+                const imm = try immediate(u14, raw_imm);
+
+                break :sw Payload{ .store = .{
+                    .ra = ra.n,
+                    .rb = rb.n,
+                    .imm = imm,
                 }};
             },
         };

@@ -5,6 +5,8 @@ const Allocator = std.mem.Allocator;
 const instruction = @import("instruction.zig");
 const Instruction = instruction.Instruction;
 
+const logging = @import("VM/logging.zig");
+
 const VM = @This();
 
 /// stack size in bytes
@@ -14,20 +16,12 @@ pub const N_REGS: usize = STACK_SIZE / @sizeOf(u64);
 
 /// program counter, index of the current instruction
 pc: usize = 0,
+/// registers, register 0 is intended to be the zero register
+regs: [32]u64 = @splat(0),
 /// stack base, points to the bottom of the stack
 sb: [*]u64,
 /// stack pointer, points to the bottom of the current stack frame
 sp: [*]u64,
-/// vm flags
-flags: Flags = .{},
-
-pub const Flags = packed struct(u64) {
-    carry: u1 = 0,
-    zero:  u1 = 0,
-
-    // remaming space for future flags
-    _rem:  u62 = 0,
-};
 
 /// initialize a new VM
 pub fn init(gpa: Allocator) !VM {
@@ -52,35 +46,114 @@ pub fn run(vm: *VM, instructions: []const Instruction) void {
             .hlt => break,
             // TODO : sizing. all ops are treated as full width right now.
             .add => {
-                const pl = inst.pl.data_reg;
-                const a = vm.sp[pl.ra];
-                const b = vm.sp[pl.rb];
-                vm.sp[pl.rd] = a +% b;
+                const pl = inst.pl.register;
+                const a = vm.regs[pl.ra];
+                const b = vm.regs[pl.rb];
+                vm.regs[pl.rd] = a +% b;
             },
             .sub => {
-                const pl = inst.pl.data_reg;
-                const a = vm.sp[pl.ra];
-                const b = vm.sp[pl.rb];
-                vm.sp[pl.rd] = a -% b;
+                const pl = inst.pl.register;
+                const a = vm.regs[pl.ra];
+                const b = vm.regs[pl.rb];
+                vm.regs[pl.rd] = a -% b;
             },
             .mul => {
-                const pl = inst.pl.data_reg;
-                const a = vm.sp[pl.ra];
-                const b = vm.sp[pl.rb];
-                vm.sp[pl.rd] = a *% b;
+                const pl = inst.pl.register;
+                const a = vm.regs[pl.ra];
+                const b = vm.regs[pl.rb];
+                vm.regs[pl.rd] = a *% b;
             },
             .div => {
-                const pl = inst.pl.data_reg;
-                const a = vm.sp[pl.ra];
-                const b = vm.sp[pl.rb];
-                vm.sp[pl.rd] = a / b;
+                const pl = inst.pl.register;
+                const a = vm.regs[pl.ra];
+                const b = vm.regs[pl.rb];
+                vm.regs[pl.rd] = a / b;
             },
-            .movz => {
-                const pl = inst.pl.move;
-                vm.sp[pl.rd] = pl.imm;
+            .beq => {
+                const pl = inst.pl.branch;
+                if (vm.regs[pl.ra] == vm.regs[pl.rb]) vm.pc = @as(usize, 
+                    @intCast(@as(isize, @intCast(vm.pc)) + pl.imm)
+                );
+            },
+            .bne => {
+                const pl = inst.pl.branch;
+                if (vm.regs[pl.ra] != vm.regs[pl.rb]) vm.pc = @as(usize, 
+                    @intCast(@as(isize, @intCast(vm.pc)) + pl.imm)
+                );
+            },
+            .blt => {
+                const pl = inst.pl.branch;
+                const ra: i64 = @intCast(vm.regs[pl.ra]);
+                const rb: i64 = @intCast(vm.regs[pl.rb]);
+                if (ra < rb) vm.pc = @as(usize, 
+                    @intCast(@as(isize, @intCast(vm.pc)) + pl.imm)
+                );
+            },
+            .bgt => {
+                const pl = inst.pl.branch;
+                const ra: i64 = @intCast(vm.regs[pl.ra]);
+                const rb: i64 = @intCast(vm.regs[pl.rb]);
+                if (ra > rb) vm.pc = @as(usize, 
+                    @intCast(@as(isize, @intCast(vm.pc)) + pl.imm)
+                );
+            },
+            .bgtu => {
+                const pl = inst.pl.branch;
+                if (vm.regs[pl.ra] > vm.regs[pl.rb]) vm.pc = @as(usize, 
+                    @intCast(@as(isize, @intCast(vm.pc)) + pl.imm)
+                );
+            },
+            .bltu => {
+                const pl = inst.pl.branch;
+                if (vm.regs[pl.ra] < vm.regs[pl.rb]) vm.pc = @as(usize, 
+                    @intCast(@as(isize, @intCast(vm.pc)) + pl.imm)
+                );
+            },
+            .lb => {
+                const pl = inst.pl.immediate;
+                const loc = vm.regs[pl.ra] + pl.imm;
+                vm.regs[pl.rd] = (vm.regs[pl.rd] & ~@as(u64, 0xFF))
+                                 | (vm.sb[loc] & 0xFF);
+            },
+            .lh => {
+                const pl = inst.pl.immediate;
+                const loc = vm.regs[pl.ra] + pl.imm;
+                vm.regs[pl.rd] = (vm.regs[pl.rd] & ~@as(u64, 0xFFFF)) 
+                                 | (vm.sb[loc] & 0xFFFF);
+            },
+            .lw => {
+                const pl = inst.pl.immediate;
+                const loc = vm.regs[pl.ra] + pl.imm;
+                vm.regs[pl.rd] = vm.sb[loc];
+            },
+            .lsi => {
+                const pl = inst.pl.immediate;
+                vm.regs[pl.rd] = pl.imm;
+            },
+            .lui => {
+                const pl = inst.pl.upper;
+                vm.regs[pl.rd] = @as(u64, pl.imm) << 14;
+            },
+            .sb => {
+                const pl = inst.pl.store;
+                const loc = vm.regs[pl.ra] + pl.imm;
+                vm.sp[loc] = (vm.sp[loc] & ~@as(u64, 0xFF))
+                             | (vm.regs[pl.rb] & 0xFF);
+            },
+            .sh => {
+                const pl = inst.pl.store;
+                const loc = vm.regs[pl.ra] + pl.imm;
+                vm.sp[loc] = (vm.sp[loc] & ~@as(u64, 0xFFFF))
+                             | (vm.regs[pl.rb] & 0xFFFF);
+            },
+            .sw => {
+                const pl = inst.pl.store;
+                const loc = vm.regs[pl.ra] + pl.imm;
+                vm.sp[loc] = vm.regs[pl.rb];
             },
         }
+        vm.regs[0] = 0; // maintain zero register
+        logging.logState(vm, inst);
     }
-    // TODO : log final vm state
 }
 
