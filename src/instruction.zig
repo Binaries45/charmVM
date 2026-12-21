@@ -75,15 +75,11 @@ pub const R = packed struct(u24) {
     rb: u5,
     /// source register a
     ra: u5,
-    /// set vm flags, 0 = false, 1 = true. 
-    /// note : this might not be needed becuase the opcode
-    /// might tell us this already.
-    set_flags: bool,
     /// register size, 0 = 32 bit, 1 = 64 bit
     size: u1,
 
     // unused bits idk what to do with 
-    _rem: u1 = 0,
+    _rem: u2 = 0,
 };
 
 pub const I = packed struct(u24) {

@@ -148,7 +148,6 @@ pub fn assemble(assembler: *@This()) AssembleError![]const Instruction {
 
                 break :sw Payload{ .register = .{
                     .size = @intFromBool(ra.width == .x),
-                    .set_flags = false,
                     .imm = 0,
                     .ra = ra.n,
                     .rb = rb.n,
