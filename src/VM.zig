@@ -153,7 +153,7 @@ pub fn run(vm: *VM, instructions: []const Instruction) void {
             },
         }
         vm.regs[0] = 0; // maintain zero register
-        logging.logState(vm, inst);
+        // logging.logState(vm, inst);
     }
 }
 
