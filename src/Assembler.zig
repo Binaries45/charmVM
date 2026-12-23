@@ -38,6 +38,7 @@ pub const AssembleError = error {
     InvalidInstruction,
 
     IntParseInvalidChar,
+    ImmediateTooLarge,
     FloatParseInvalidChar,
 
     ExpectedRegister,
@@ -96,7 +97,7 @@ pub fn immediate(T: type, raw: []const u8) AssembleError!T {
     if (@typeInfo(T) == .int) {
         return std.fmt.parseInt(T, raw, 10) catch |e| {
             return switch (e) {
-                error.Overflow => AssembleError.InvalidRegisterNumber,
+                error.Overflow => AssembleError.ImmediateTooLarge,
                 error.InvalidCharacter => AssembleError.IntParseInvalidChar,
             };
         };
@@ -174,7 +175,7 @@ pub fn assemble(assembler: *@This()) AssembleError![]const Instruction {
                     .imm = imm,
                 }};
             },
-            .lb, .lh, .lw => {
+            .lb, .lh, .lw, .lbu, .lhu => {
                 const raw_ra = token_iter.next() orelse 
                     return AssembleError.ExpectedRegister;
                 

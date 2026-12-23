@@ -51,7 +51,7 @@ fn formatInst(inst: Instruction) void {
             std.debug.print("x{d} ", .{pl.rb});
             std.debug.print("{d} ", .{pl.imm});
         },
-        .lb, .lh, .lw => {
+        .lb, .lh, .lw, .lbu, .lhu => {
             const pl = inst.pl.immediate;
             std.debug.print("x{d} ", .{pl.ra});
             std.debug.print("x{d} ", .{pl.rd});

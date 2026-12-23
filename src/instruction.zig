@@ -45,11 +45,15 @@ pub const Op = enum(u8) {
     //-------------------------------------------
 
     // MEMORY OPS -------------------------------
-    /// load byte from the satck, I format 
+    /// load byte from the satck, sign extends, I format 
     lb,
-    /// load half from the stack, I format
+    /// load half from the stack, sign extends, I format
     lh,
-    /// load word from the stack, I format
+    /// load unsigned byte from the satck, sign extends, I format 
+    lbu,
+    /// load unsigned half from the stack, sign extends, I format
+    lhu,
+    /// load word from the stack, sign extends, I format
     lw,
     /// load a small immediate value, I format.
     lsi,

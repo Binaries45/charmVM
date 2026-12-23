@@ -11,23 +11,21 @@ const VM = @This();
 
 /// stack size in bytes
 pub const STACK_SIZE: usize = 8 * 1024 * 1024;
-/// the numer of registers allocated that fit in the stack
-pub const N_REGS: usize = STACK_SIZE / @sizeOf(u64);
 
 /// program counter, index of the current instruction
 pc: usize = 0,
 /// registers, register 0 is intended to be the zero register
 regs: [32]u64 = @splat(0),
 /// stack base, points to the bottom of the stack
-sb: [*]u64,
+sb: [*]u8,
 /// stack pointer, points to the bottom of the current stack frame
-sp: [*]u64,
+sp: [*]u8,
 
 // TODO : maybe make things like logging toggleable via a comptime config
 
 /// initialize a new VM
 pub fn init(gpa: Allocator) !VM {
-    const slice: []u64 = try gpa.alloc(u64, N_REGS);
+    const slice: []u8 = try gpa.alloc(u8, STACK_SIZE);
     const sb = slice.ptr;
 
     return .{
@@ -37,7 +35,7 @@ pub fn init(gpa: Allocator) !VM {
 }
 
 pub fn deinit(vm: VM, gpa: Allocator) void {
-    gpa.free(vm.sb[0..N_REGS]);
+    gpa.free(vm.sb[0..STACK_SIZE]);
 }
 
 /// run the vm
@@ -51,11 +49,15 @@ pub fn runWithLogger(
     instructions: []const Instruction, 
     logger: anytype,
 ) void {
+    vm.pc = 0;
+    // TODO : maybe bounds check instead of true, 
+    //        in case we jump out of range
     while (true) : (vm.pc += 1) {
         const inst = instructions[vm.pc];
         switch (inst.op) {
             .hlt => break,
-            // TODO : sizing. all ops are treated as full width right now.
+            // TODO : sizing. all ops are treated as 
+            //        full width right now.
             .add => {
                 const pl = inst.pl.register;
                 const a = vm.regs[pl.ra];
@@ -86,8 +88,6 @@ pub fn runWithLogger(
                 ) a else 
                     a / b;
 
-                // TODO : div by zero should work and result in
-                // either max int or -1, or just do nothing idk,
                 vm.regs[pl.rd] = res;
             },
             .beq => {
@@ -98,54 +98,69 @@ pub fn runWithLogger(
             },
             .bne => {
                 const pl = inst.pl.branch;
-                if (vm.regs[pl.ra] != vm.regs[pl.rb]) vm.pc = @as(usize, 
-                    @intCast(@as(isize, @intCast(vm.pc)) + pl.imm)
-                );
+                if (vm.regs[pl.ra] != vm.regs[pl.rb]) 
+                    vm.pc = @bitCast(
+                        @as(isize, @bitCast(vm.pc)) + pl.imm
+                    );
+
+                // if (vm.regs[pl.ra] != vm.regs[pl.rb]) vm.pc = @as(usize, 
+                //     @intCast(@as(isize, @intCast(vm.pc)) + pl.imm)
+                // );
             },
             .blt => {
                 const pl = inst.pl.branch;
-                const ra: i64 = @intCast(vm.regs[pl.ra]);
-                const rb: i64 = @intCast(vm.regs[pl.rb]);
-                if (ra < rb) vm.pc = @as(usize, 
-                    @intCast(@as(isize, @intCast(vm.pc)) + pl.imm)
+                const ra: i64 = @bitCast(vm.regs[pl.ra]);
+                const rb: i64 = @bitCast(vm.regs[pl.rb]);
+                if (ra < rb) vm.pc = @bitCast(
+                    @as(isize, @bitCast(vm.pc)) + pl.imm
                 );
             },
             .bgt => {
                 const pl = inst.pl.branch;
-                const ra: i64 = @intCast(vm.regs[pl.ra]);
-                const rb: i64 = @intCast(vm.regs[pl.rb]);
-                if (ra > rb) vm.pc = @as(usize, 
-                    @intCast(@as(isize, @intCast(vm.pc)) + pl.imm)
-                );
-            },
-            .bgtu => {
-                const pl = inst.pl.branch;
-                if (vm.regs[pl.ra] > vm.regs[pl.rb]) vm.pc = @as(usize, 
-                    @intCast(@as(isize, @intCast(vm.pc)) + pl.imm)
+                const ra: i64 = @bitCast(vm.regs[pl.ra]);
+                const rb: i64 = @bitCast(vm.regs[pl.rb]);
+                if (ra > rb) vm.pc = @bitCast(
+                    @as(isize, @bitCast(vm.pc)) + pl.imm
                 );
             },
             .bltu => {
                 const pl = inst.pl.branch;
-                if (vm.regs[pl.ra] < vm.regs[pl.rb]) vm.pc = @as(usize, 
-                    @intCast(@as(isize, @intCast(vm.pc)) + pl.imm)
+                if (vm.regs[pl.ra] < vm.regs[pl.rb]) vm.pc = @bitCast(
+                    @as(isize, @bitCast(vm.pc)) + pl.imm
+                );
+            },
+            .bgtu => {
+                const pl = inst.pl.branch;
+                if (vm.regs[pl.ra] > vm.regs[pl.rb]) vm.pc = @bitCast(
+                    @as(isize, @bitCast(vm.pc)) + pl.imm
                 );
             },
             .lb => {
                 const pl = inst.pl.immediate;
                 const loc = vm.regs[pl.ra] + pl.imm;
-                vm.regs[pl.rd] = (vm.regs[pl.rd] & ~@as(u64, 0xFF))
-                                 | (vm.sp[loc] & 0xFF);
+                const load_res: i8 = @bitCast(vm.load(u8, loc));
+                vm.regs[pl.rd] = @bitCast(@as(i64, load_res));
+            },
+            .lbu => {
+                const pl = inst.pl.immediate;
+                const loc = vm.regs[pl.ra] + pl.imm;
+                vm.regs[pl.rd] = vm.load(u8, loc);
             },
             .lh => {
                 const pl = inst.pl.immediate;
                 const loc = vm.regs[pl.ra] + pl.imm;
-                vm.regs[pl.rd] = (vm.regs[pl.rd] & ~@as(u64, 0xFFFF)) 
-                                 | (vm.sp[loc] & 0xFFFF);
+                const load_res: i16 = @bitCast(vm.load(u16, loc));
+                vm.regs[pl.rd] = @bitCast(@as(i64, load_res));
+            },
+            .lhu => {
+                const pl = inst.pl.immediate;
+                const loc = vm.regs[pl.ra] + pl.imm;
+                vm.regs[pl.rd] = vm.load(u16, loc);
             },
             .lw => {
                 const pl = inst.pl.immediate;
                 const loc = vm.regs[pl.ra] + pl.imm;
-                vm.regs[pl.rd] = vm.sp[loc];
+                vm.regs[pl.rd] = vm.load(u64, loc);
             },
             .lsi => {
                 const pl = inst.pl.immediate;
@@ -158,19 +173,21 @@ pub fn runWithLogger(
             .sb => {
                 const pl = inst.pl.store;
                 const loc = vm.regs[pl.ra] + pl.imm;
-                vm.sp[loc] = (vm.sp[loc] & ~@as(u64, 0xFF))
-                             | (vm.regs[pl.rb] & 0xFF);
+                vm.store(u8, loc, @truncate(vm.regs[pl.rb]));
+                // vm.sp[loc] = (vm.sp[loc] & ~@as(u64, 0xFF))
+                //              | (vm.regs[pl.rb] & 0xFF);
             },
             .sh => {
                 const pl = inst.pl.store;
                 const loc = vm.regs[pl.ra] + pl.imm;
-                vm.sp[loc] = (vm.sp[loc] & ~@as(u64, 0xFFFF))
-                             | (vm.regs[pl.rb] & 0xFFFF);
+                vm.store(u16, loc, @truncate(vm.regs[pl.rb]));
+                // vm.sp[loc] = (vm.sp[loc] & ~@as(u64, 0xFFFF))
+                //              | (vm.regs[pl.rb] & 0xFFFF);
             },
             .sw => {
                 const pl = inst.pl.store;
                 const loc = vm.regs[pl.ra] + pl.imm;
-                vm.sp[loc] = vm.regs[pl.rb];
+                vm.store(u64, loc, vm.regs[pl.rb]);
             },
         }
         vm.regs[0] = 0; // maintain zero register
@@ -178,3 +195,14 @@ pub fn runWithLogger(
     }
 }
 
+// instruction helpers --------------------------
+fn load(vm: *VM, T: type, addr: u64) T {
+    const N = @sizeOf(T);
+    return std.mem.readInt(T, vm.sp[addr..][0..N], .little);
+}
+
+fn store(vm: *VM, T: type, addr: u64, v: T) void {
+    const N = @sizeOf(T);
+    std.mem.writeInt(T, vm.sp[addr..][0..N], v, .little);
+}
+//-----------------------------------------------
