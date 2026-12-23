@@ -1,4 +1,1 @@
-lsi x1 -1
-sb  x0 x1 0
-lb  x0 x2 0
 hlt

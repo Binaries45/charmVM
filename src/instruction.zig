@@ -19,11 +19,41 @@ pub const Op = enum(u8) {
     mul,
     /// divide two integers, R format
     div,
-    // TODO : immediate and float ops 
+    // TODO : immediate ops  
+    //-------------------------------------------
+
+    // FLOATING POINT ARITHMETIC ----------------
+    /// 32 bit floating point add, R format
+    @"fadd.s",
+    /// 64 bit floating point add, R format
+    @"fadd.d",
+    /// 32 bit floating point subtract, R format
+    @"fsub.s",
+    /// 64 bit floating point subtract, R format
+    @"fsub.d",
+    /// 32 bit floating point multiply, R format
+    @"fmul.s",
+    /// 64 bit floating point multiply, R format
+    @"fmul.d",
+    /// 32 bit floating point divide, R format
+    @"fdiv.s",
+    /// 64 bit floating point divide, R format
+    @"fdiv.d",
     //-------------------------------------------
 
     // BITWISE OPS ------------------------------
-    
+    /// bitwise and, R format
+    @"and",
+    /// bitwise or, R format
+    @"or",
+    /// bitwise xor, R format
+    xor,
+    /// logical shift left, filling with 0, R format
+    sll,
+    /// logical shift right, filling with 0, R format
+    srl,
+    /// arithmetic shift right, filling with sign bit, R format
+    sra,
     //-------------------------------------------
 
     // BRANCH OPS -------------------------------
@@ -39,10 +69,6 @@ pub const Op = enum(u8) {
     bltu,
     /// branch if greater than unsigned, B format.
     bgtu,
-    //-------------------------------------------
-
-    // FLOATING POINT ARITHMETIC ----------------
-
     //-------------------------------------------
 
     // MEMORY OPS -------------------------------
@@ -67,7 +93,6 @@ pub const Op = enum(u8) {
     /// store word on the stack, S format
     sw,
     //-------------------------------------------
-    
 };
 
 /// data processing instruction

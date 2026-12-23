@@ -25,6 +25,8 @@ sp: [*]u8,
 
 /// initialize a new VM
 pub fn init(gpa: Allocator) !VM {
+    // TODO : maybe we make the stack grow down instead 
+    // (sb will just add length to the pointer to get the end)
     const slice: []u8 = try gpa.alloc(u8, STACK_SIZE);
     const sb = slice.ptr;
 
@@ -89,6 +91,110 @@ pub fn runWithLogger(
                     a / b;
 
                 vm.regs[pl.rd] = res;
+            },
+            .@"fadd.s" => {
+                const pl = inst.pl.register;
+                const a: f32 = @bitCast(@as(u32, 
+                    @truncate(vm.regs[pl.ra])
+                ));
+                const b: f32 = @bitCast(@as(u32, 
+                    @truncate(vm.regs[pl.rb])
+                ));
+
+                vm.regs[pl.rd] = @as(u64, @as(u32, @bitCast(a + b)));
+            },
+            .@"fadd.d" => {
+                const pl = inst.pl.register;
+                const a: f64 = @bitCast(vm.regs[pl.ra]);
+                const b: f64 = @bitCast(vm.regs[pl.rb]);
+                vm.regs[pl.rd] = @as(u32, @bitCast(a + b));
+            },
+            .@"fsub.s" => {
+                const pl = inst.pl.register;
+                const a: f32 = @bitCast(@as(u32, 
+                    @truncate(vm.regs[pl.ra])
+                ));
+                const b: f32 = @bitCast(@as(u32, 
+                    @truncate(vm.regs[pl.rb])
+                ));
+
+                vm.regs[pl.rd] = @as(u64, @as(u32, @bitCast(a - b)));
+            },
+            .@"fsub.d" => {
+                const pl = inst.pl.register;
+                const a: f64 = @bitCast(vm.regs[pl.ra]);
+                const b: f64 = @bitCast(vm.regs[pl.rb]);
+                vm.regs[pl.rd] = @as(u32, @bitCast(a - b));
+            },
+            .@"fmul.s" => {
+                const pl = inst.pl.register;
+                const a: f32 = @bitCast(@as(u32, 
+                    @truncate(vm.regs[pl.ra])
+                ));
+                const b: f32 = @bitCast(@as(u32, 
+                    @truncate(vm.regs[pl.rb])
+                ));
+
+                vm.regs[pl.rd] = @as(u64, @as(u32, @bitCast(a * b)));
+            },
+            .@"fmul.d" => {
+                const pl = inst.pl.register;
+                const a: f64 = @bitCast(vm.regs[pl.ra]);
+                const b: f64 = @bitCast(vm.regs[pl.rb]);
+                vm.regs[pl.rd] = @as(u32, @bitCast(a * b));
+            },
+            .@"fdiv.s" => {
+                const pl = inst.pl.register;
+                const a: f32 = @bitCast(@as(u32, 
+                    @truncate(vm.regs[pl.ra])
+                ));
+                const b: f32 = @bitCast(@as(u32, 
+                    @truncate(vm.regs[pl.rb])
+                ));
+
+                vm.regs[pl.rd] = @as(u64, @as(u32, @bitCast(a / b)));
+            },
+            .@"fdiv.d" => {
+                const pl = inst.pl.register;
+                const a: f64 = @bitCast(vm.regs[pl.ra]);
+                const b: f64 = @bitCast(vm.regs[pl.rb]);
+                vm.regs[pl.rd] = @as(u32, @bitCast(a / b));
+            },
+            .@"and" => {
+                const pl = inst.pl.register;
+                const a = vm.regs[pl.ra];
+                const b = vm.regs[pl.rb];
+                vm.regs[pl.rd] = a & b;
+            },
+            .@"or" => {
+                const pl = inst.pl.register;
+                const a = vm.regs[pl.ra];
+                const b = vm.regs[pl.rb];
+                vm.regs[pl.rd] = a | b;
+            },
+            .xor => {
+                const pl = inst.pl.register;
+                const a = vm.regs[pl.ra];
+                const b = vm.regs[pl.rb];
+                vm.regs[pl.rd] = a ^ b;
+            },
+            .sll => {
+                const pl = inst.pl.register;
+                const a = vm.regs[pl.ra];
+                const b = vm.regs[pl.rb];
+                vm.regs[pl.rd] = a << b;
+            },
+            .srl => {
+                const pl = inst.pl.register;
+                const a = vm.regs[pl.ra];
+                const b = vm.regs[pl.rb];
+                vm.regs[pl.rd] = a >> b;
+            },
+            .sra => {
+                const pl = inst.pl.register;
+                const a: i64 = @bitCast(vm.regs[pl.ra]);
+                const b: i64 = @bitCast(vm.regs[pl.rb]);
+                vm.regs[pl.rd] = a >> b;
             },
             .beq => {
                 const pl = inst.pl.branch;

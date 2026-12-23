@@ -92,19 +92,22 @@ fn register(raw: []const u8) AssembleError!Register {
 
 /// parse an immediate value from a string
 pub fn immediate(T: type, raw: []const u8) AssembleError!T {
-    if (@typeInfo(T) != .int)
-        return AssembleError.InvalidImmediateType;
+    if (@typeInfo(T) != .int) return AssembleError.InvalidImmediateType;
 
-    const wide = std.fmt.parseInt(i64, raw, 10) catch |e| {
+    const wide = std.fmt.parseInt(i64, raw, 0) catch |e| {
         return switch (e) {
             error.Overflow => AssembleError.ImmediateTooLarge,
             error.InvalidCharacter => AssembleError.IntParseInvalidChar
         };
     };
 
-    const v = std.math.cast(T, wide) orelse 
-        return AssembleError.ImmediateOutOfRange;
-    return v;
+    if (std.math.cast(T, wide)) |v| return v;
+
+    const Bits = @Int(.unsigned, @bitSizeOf(T));
+
+    return @bitCast(std.math.cast(Bits, wide) orelse 
+        return AssembleError.ImmediateOutOfRange
+    );
 }
 
 pub fn assemble(assembler: *@This()) AssembleError![]const Instruction {
@@ -127,7 +130,18 @@ pub fn assemble(assembler: *@This()) AssembleError![]const Instruction {
 
                 break :sw Payload{ .raw = imm };
             },
-            .add, .sub, .mul, .div => {
+            .add, 
+            .sub, 
+            .mul, 
+            .div, 
+            .@"fadd.s",
+            .@"fadd.d",
+            .@"fsub.s",
+            .@"fsub.d",
+            .@"fmul.s",
+            .@"fmul.d",
+            .@"fdiv.s",
+            .@"fdiv.d" => {
                 const raw_ra = token_iter.next() orelse 
                     return AssembleError.ExpectedRegister;
 

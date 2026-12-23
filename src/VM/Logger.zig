@@ -38,7 +38,24 @@ fn formatInst(inst: Instruction) void {
     std.debug.print("{s: <3} ", .{@tagName(inst.op)});
     switch (inst.op) {
         .hlt => unreachable,
-        .add, .sub, .mul, .div => {
+        .add, 
+        .sub, 
+        .mul, 
+        .div, 
+        .@"fadd.s",
+        .@"fadd.d",
+        .@"fsub.s",
+        .@"fsub.d",
+        .@"fmul.s",
+        .@"fmul.d",
+        .@"fdiv.s",
+        .@"fdiv.d",
+        .@"and", 
+        .@"or", 
+        .xor,
+        .sll,
+        .srl,
+        .sra => {
             const pl = inst.pl.register;
             const size: u8 = if (pl.size == 1) 'x' else 'w';
             std.debug.print("{c}{d} ", .{size, pl.ra});
@@ -100,8 +117,10 @@ fn logState(vm: *VM, inst: Instruction) void {
     std.debug.print("\n", .{});
   
     for (vm.regs, 0..) |r, i| {
-        std.debug.print("\u{2502} x{d:0>2} : 0x{x:0>16} {d} {d:.8}\n", .{
-            i, r, r, @as(f64, @bitCast(r))
+        std.debug.print("\u{2502} x{d:0>2} : 0x{x:0>16} {d} {d:.8} {d:.8}\n", .{
+            i, r, r, 
+            @as(f32, @bitCast(@as(u32, @truncate(r)))),
+            @as(f64, @bitCast(r)),
         });
     }
 
