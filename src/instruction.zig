@@ -19,6 +19,7 @@ pub const Op = enum(u8) {
     mul,
     /// divide two integers, R format
     div,
+    // TODO : immediate and float ops 
     //-------------------------------------------
 
     // BITWISE OPS ------------------------------
@@ -88,7 +89,7 @@ pub const R = packed struct(u24) {
 
 pub const I = packed struct(u24) {
     /// 14 bit immediate value 
-    imm: u14,
+    imm: i14,
     /// destination register
     rd: u5,
     /// source register
@@ -97,7 +98,7 @@ pub const I = packed struct(u24) {
 
 pub const S = packed struct(u24) {
     /// 14 bit immediate value 
-    imm: u14,
+    imm: i14,
     /// source register a 
     ra: u5,
     /// source register b
@@ -123,7 +124,7 @@ pub const J = packed struct(u24) {
 
 pub const U = packed struct(u24) {
     /// 18 bit immediate value
-    imm: u18,
+    imm: i18,
     /// destination register
     rd: u5,
 

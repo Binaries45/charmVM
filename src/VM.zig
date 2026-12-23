@@ -102,10 +102,6 @@ pub fn runWithLogger(
                     vm.pc = @bitCast(
                         @as(isize, @bitCast(vm.pc)) + pl.imm
                     );
-
-                // if (vm.regs[pl.ra] != vm.regs[pl.rb]) vm.pc = @as(usize, 
-                //     @intCast(@as(isize, @intCast(vm.pc)) + pl.imm)
-                // );
             },
             .blt => {
                 const pl = inst.pl.branch;
@@ -137,56 +133,62 @@ pub fn runWithLogger(
             },
             .lb => {
                 const pl = inst.pl.immediate;
-                const loc = vm.regs[pl.ra] + pl.imm;
+                const offset: u64 = @bitCast(@as(i64, pl.imm));
+                const loc = vm.regs[pl.ra] +% offset;
                 const load_res: i8 = @bitCast(vm.load(u8, loc));
                 vm.regs[pl.rd] = @bitCast(@as(i64, load_res));
             },
             .lbu => {
                 const pl = inst.pl.immediate;
-                const loc = vm.regs[pl.ra] + pl.imm;
+                const offset: u64 = @bitCast(@as(i64, pl.imm));
+                const loc = vm.regs[pl.ra] +% offset;
                 vm.regs[pl.rd] = vm.load(u8, loc);
             },
             .lh => {
                 const pl = inst.pl.immediate;
-                const loc = vm.regs[pl.ra] + pl.imm;
+                const offset: u64 = @bitCast(@as(i64, pl.imm));
+                const loc = vm.regs[pl.ra] +% offset;
                 const load_res: i16 = @bitCast(vm.load(u16, loc));
                 vm.regs[pl.rd] = @bitCast(@as(i64, load_res));
             },
             .lhu => {
                 const pl = inst.pl.immediate;
-                const loc = vm.regs[pl.ra] + pl.imm;
+                const offset: u64 = @bitCast(@as(i64, pl.imm));
+                const loc = vm.regs[pl.ra] +% offset;
                 vm.regs[pl.rd] = vm.load(u16, loc);
             },
             .lw => {
                 const pl = inst.pl.immediate;
-                const loc = vm.regs[pl.ra] + pl.imm;
+                const offset: u64 = @bitCast(@as(i64, pl.imm));
+                const loc = vm.regs[pl.ra] +% offset;
                 vm.regs[pl.rd] = vm.load(u64, loc);
             },
             .lsi => {
                 const pl = inst.pl.immediate;
-                vm.regs[pl.rd] = pl.imm;
+                vm.regs[pl.rd] = @bitCast(@as(i64, pl.imm));
             },
             .lui => {
                 const pl = inst.pl.upper;
-                vm.regs[pl.rd] = @as(u64, pl.imm) << 14;
+                vm.regs[pl.rd] = @as(u64, 
+                    @bitCast(@as(i64, pl.imm))
+                ) << 14;
             },
             .sb => {
                 const pl = inst.pl.store;
-                const loc = vm.regs[pl.ra] + pl.imm;
+                const offset: u64 = @bitCast(@as(i64, pl.imm));
+                const loc = vm.regs[pl.ra] +% offset;
                 vm.store(u8, loc, @truncate(vm.regs[pl.rb]));
-                // vm.sp[loc] = (vm.sp[loc] & ~@as(u64, 0xFF))
-                //              | (vm.regs[pl.rb] & 0xFF);
             },
             .sh => {
                 const pl = inst.pl.store;
-                const loc = vm.regs[pl.ra] + pl.imm;
+                const offset: u64 = @bitCast(@as(i64, pl.imm));
+                const loc = vm.regs[pl.ra] +% offset;
                 vm.store(u16, loc, @truncate(vm.regs[pl.rb]));
-                // vm.sp[loc] = (vm.sp[loc] & ~@as(u64, 0xFFFF))
-                //              | (vm.regs[pl.rb] & 0xFFFF);
             },
             .sw => {
                 const pl = inst.pl.store;
-                const loc = vm.regs[pl.ra] + pl.imm;
+                const offset: u64 = @bitCast(@as(i64, pl.imm));
+                const loc = vm.regs[pl.ra] +% offset;
                 vm.store(u64, loc, vm.regs[pl.rb]);
             },
         }

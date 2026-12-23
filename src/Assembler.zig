@@ -39,6 +39,7 @@ pub const AssembleError = error {
 
     IntParseInvalidChar,
     ImmediateTooLarge,
+    ImmediateOutOfRange,
     FloatParseInvalidChar,
 
     ExpectedRegister,
@@ -91,20 +92,19 @@ fn register(raw: []const u8) AssembleError!Register {
 
 /// parse an immediate value from a string
 pub fn immediate(T: type, raw: []const u8) AssembleError!T {
-    if (@typeInfo(T) != .int and @typeInfo(T) != .float)
+    if (@typeInfo(T) != .int)
         return AssembleError.InvalidImmediateType;
 
-    if (@typeInfo(T) == .int) {
-        return std.fmt.parseInt(T, raw, 10) catch |e| {
-            return switch (e) {
-                error.Overflow => AssembleError.ImmediateTooLarge,
-                error.InvalidCharacter => AssembleError.IntParseInvalidChar,
-            };
+    const wide = std.fmt.parseInt(i64, raw, 10) catch |e| {
+        return switch (e) {
+            error.Overflow => AssembleError.ImmediateTooLarge,
+            error.InvalidCharacter => AssembleError.IntParseInvalidChar
         };
-    } else {
-        return std.fmt.parseFloat(T, raw) catch 
-            return AssembleError.FloatParseInvalidChar;
-    }
+    };
+
+    const v = std.math.cast(T, wide) orelse 
+        return AssembleError.ImmediateOutOfRange;
+    return v;
 }
 
 pub fn assemble(assembler: *@This()) AssembleError![]const Instruction {
@@ -187,7 +187,7 @@ pub fn assemble(assembler: *@This()) AssembleError![]const Instruction {
 
                 const ra = try register(raw_ra);
                 const rd = try register(raw_rd);
-                const imm = try immediate(u14, raw_imm);
+                const imm = try immediate(i14, raw_imm);
             
                 break :sw Payload{ .immediate = .{
                     .ra = ra.n,
@@ -203,7 +203,7 @@ pub fn assemble(assembler: *@This()) AssembleError![]const Instruction {
                     return AssembleError.ExpectedImmediate;
 
                 const rd = try register(raw_rd);
-                const imm = try immediate(u14, raw_imm);
+                const imm = try immediate(i14, raw_imm);
 
                 break :sw Payload{ .immediate = .{ 
                     .imm = imm, 
@@ -219,7 +219,7 @@ pub fn assemble(assembler: *@This()) AssembleError![]const Instruction {
                     return AssembleError.ExpectedImmediate;
 
                 const rd = try register(raw_rd);
-                const imm = try immediate(u18, raw_imm);
+                const imm = try immediate(i18, raw_imm);
 
                 break :sw Payload{ .upper = .{
                     .imm = imm,
@@ -238,7 +238,7 @@ pub fn assemble(assembler: *@This()) AssembleError![]const Instruction {
         
                 const ra = try register(raw_ra);
                 const rb = try register(raw_rb);
-                const imm = try immediate(u14, raw_imm);
+                const imm = try immediate(i14, raw_imm);
 
                 break :sw Payload{ .store = .{
                     .ra = ra.n,
