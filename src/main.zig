@@ -23,5 +23,5 @@ pub fn main(init: std.process.Init) !void {
     const instructions = try assembler.assemble();
     defer gpa.free(instructions); 
 
-    vm.run(instructions);
+    vm.runWithLogger(instructions, VM.Logger.Default{});
 }

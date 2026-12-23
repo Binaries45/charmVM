@@ -5,7 +5,7 @@ const Allocator = std.mem.Allocator;
 const instruction = @import("instruction.zig");
 const Instruction = instruction.Instruction;
 
-const logging = @import("VM/logging.zig");
+pub const Logger = @import("VM/Logger.zig");
 
 const VM = @This();
 
@@ -22,6 +22,8 @@ regs: [32]u64 = @splat(0),
 sb: [*]u64,
 /// stack pointer, points to the bottom of the current stack frame
 sp: [*]u64,
+
+// TODO : maybe make things like logging toggleable via a comptime config
 
 /// initialize a new VM
 pub fn init(gpa: Allocator) !VM {
@@ -40,6 +42,15 @@ pub fn deinit(vm: VM, gpa: Allocator) void {
 
 /// run the vm
 pub fn run(vm: *VM, instructions: []const Instruction) void {
+    runWithLogger(vm, instructions, Logger.None{});
+}
+
+/// run the vm with the given logger
+pub fn runWithLogger(
+    vm: *VM, 
+    instructions: []const Instruction, 
+    logger: anytype,
+) void {
     while (true) : (vm.pc += 1) {
         const inst = instructions[vm.pc];
         switch (inst.op) {
@@ -67,7 +78,17 @@ pub fn run(vm: *VM, instructions: []const Instruction) void {
                 const pl = inst.pl.register;
                 const a = vm.regs[pl.ra];
                 const b = vm.regs[pl.rb];
-                vm.regs[pl.rd] = a / b;
+                const res = if (b == 0) 
+                    std.math.maxInt(u64) 
+                else if (
+                    a == std.math.minInt(i64) 
+                    and @as(i64, @bitCast(b)) == -1
+                ) a else 
+                    a / b;
+
+                // TODO : div by zero should work and result in
+                // either max int or -1, or just do nothing idk,
+                vm.regs[pl.rd] = res;
             },
             .beq => {
                 const pl = inst.pl.branch;
@@ -113,18 +134,18 @@ pub fn run(vm: *VM, instructions: []const Instruction) void {
                 const pl = inst.pl.immediate;
                 const loc = vm.regs[pl.ra] + pl.imm;
                 vm.regs[pl.rd] = (vm.regs[pl.rd] & ~@as(u64, 0xFF))
-                                 | (vm.sb[loc] & 0xFF);
+                                 | (vm.sp[loc] & 0xFF);
             },
             .lh => {
                 const pl = inst.pl.immediate;
                 const loc = vm.regs[pl.ra] + pl.imm;
                 vm.regs[pl.rd] = (vm.regs[pl.rd] & ~@as(u64, 0xFFFF)) 
-                                 | (vm.sb[loc] & 0xFFFF);
+                                 | (vm.sp[loc] & 0xFFFF);
             },
             .lw => {
                 const pl = inst.pl.immediate;
                 const loc = vm.regs[pl.ra] + pl.imm;
-                vm.regs[pl.rd] = vm.sb[loc];
+                vm.regs[pl.rd] = vm.sp[loc];
             },
             .lsi => {
                 const pl = inst.pl.immediate;
@@ -153,7 +174,7 @@ pub fn run(vm: *VM, instructions: []const Instruction) void {
             },
         }
         vm.regs[0] = 0; // maintain zero register
-        // logging.logState(vm, inst);
+        Logger.log(logger, vm, inst);
     }
 }
 
